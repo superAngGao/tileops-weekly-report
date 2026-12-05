@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tileops-weekly-report"
+version = "0.1.0"
+description = "CPU-only ingestion and reporting of existing TileOPs Nightly artifacts"
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6.0.2,<7"]
+license = "MIT"
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
+
+[project.scripts]
+tileops-weekly = "tileops_weekly.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+

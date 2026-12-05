@@ -1,0 +1,23 @@
+{
+  "source_run": "https://github.com/tile-ai/TileOPs/actions/runs/47248615405",
+  "source_commit": "6e7ff2d10b319f60d8ff9b6075a93c67eb70b80c",
+  "snapshot_commit": "a548d9b8d5dd50d450872be72d451efcb1384fa3",
+  "operators": 215,
+  "case_counts": {
+    "accuracy": 2477,
+    "performance": 2017
+  },
+  "source_recovered_accuracy": 634,
+  "unassociated_accuracy": 216,
+  "manifest_matched_performance": 2017,
+  "eligible_performance_comparisons": 1929,
+  "synthetic_tests_passed": 13,
+  "browser_checks": [
+    "215 operators displayed",
+    "search filters to one Argmax operator",
+    "Argmax detail lists four workloads",
+    "mobile viewport has no outer horizontal overflow",
+    "no browser script errors"
+  ],
+  "limitations": "Source associations are declared intent, not runtime traces; remaining associations are consumer-side work. Separate legacy streams are not fully preserved."
+}
