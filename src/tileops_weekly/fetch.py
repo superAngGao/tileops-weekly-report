@@ -20,7 +20,7 @@ def gh(endpoint: str, *, raw=False) -> bytes:
     args = ["gh", "api", endpoint]
     if raw:
         args += ["-H", "Accept: application/vnd.github.raw+json"]
-    result = subprocess.run(args, capture_output=True, timeout=300)
+    result = subprocess.run(args, capture_output=True, timeout=300, check=False)
     if result.returncode:
         raise RuntimeError(result.stderr.decode("utf-8", errors="replace").strip())
     return result.stdout
@@ -116,10 +116,10 @@ def fetch(output: Path, *, snapshot_repo="tile-ai/TileOPs-nightly", ref="snapsho
                         index["issues"].append(f"Rejected artifact with different XML: {artifact['name']}")
                         continue
                     for info in archive.infolist():
-                        if info.filename in ARTIFACT_FILES and info.file_size <= 100_000_000:
-                            # Preserve published XML; logs are admitted only after exact XML match.
-                            if not info.filename.endswith(".xml"):
-                                (output / info.filename).write_bytes(archive.read(info))
+                        # Preserve published XML; logs require an exact XML match above.
+                        if (info.filename in ARTIFACT_FILES and info.file_size <= 100_000_000
+                                and not info.filename.endswith(".xml")):
+                            (output / info.filename).write_bytes(archive.read(info))
         except (RuntimeError, ValueError) as exc:
             index["issues"].append(f"Optional Actions evidence unavailable: {exc}")
     for path in sorted(output.rglob("*")):

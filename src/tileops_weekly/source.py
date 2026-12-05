@@ -132,7 +132,7 @@ class SourceIndex:
         matches = self.workloads.get((op, case_id), [])
         if len(matches) != 1:
             return {}, "unresolved", "unknown"
-        row, case, scope = matches[0]
+        _row, case, scope = matches[0]
         sig = self.ops[op]["signature"]
         params = {"bindings": scope, "arguments": {k: scope[k] for k in sig.get("params", {})
                                                    if k in scope}, "inputs": {}}
@@ -212,9 +212,7 @@ class SourceIndex:
         # dictionary or a literal string list in this module. No filename -> all Ops fallback.
         keys = set()
         for value in global_env.values():
-            if isinstance(value, dict):
-                keys.update(k for k in value if isinstance(k, str))
-            elif isinstance(value, list):
+            if isinstance(value, (dict, list)):
                 keys.update(k for k in value if isinstance(k, str))
         selectors = [key for key in keys if re.search(
             r"(?:^|-)" + re.escape(key) + r"(?:-|$)", parameter_id)]

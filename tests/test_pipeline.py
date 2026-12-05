@@ -1,6 +1,6 @@
 """Synthetic fixtures only. No GPU, upstream import, or network is used."""
-import io
 import importlib
+import io
 import json
 import math
 import shutil

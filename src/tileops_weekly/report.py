@@ -4,7 +4,7 @@ import csv
 import re
 import shutil
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .common import CSV_DTYPES, CSV_FIELDS, FILES, geomean, safe_name, write_json
@@ -224,7 +224,7 @@ def build(inputs: list[Path], output: Path, labels=None):
                         "source_commit": execution["source_commit"],
                         "unassociated_accuracy": execution["unassociated_accuracy"],
                         "stream_fidelity": execution["stream_fidelity"]})
-    write_json(output / "bundle.json", {"schema_version": "0.1", "generated_at": datetime.now(timezone.utc).isoformat(),
+    write_json(output / "bundle.json", {"schema_version": "0.1", "generated_at": datetime.now(UTC).isoformat(),
                                         "executions": entries})
     csv_file(output / "executions.csv", list(entries[0]), [list(e.values()) for e in entries])
     render_bundle(output, entries)
