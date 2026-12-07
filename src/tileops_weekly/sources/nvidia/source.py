@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from .common import DTYPES
+from ...common import DTYPES
 
 UNKNOWN = object()
 DTYPE_NAMES = set(DTYPES) | {"float64", "int8", "int16", "int32", "int64", "uint8", "bool",

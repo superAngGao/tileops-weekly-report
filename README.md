@@ -12,10 +12,17 @@ Requires Python 3.11+ and an authenticated [GitHub CLI](https://cli.github.com/)
 python -m pip install -e .
 gh auth status
 
+# Collect every configured source in order, then build and validate one report.
+python -m tileops_weekly run --config sources.yml --data-dir data/latest --output reports/latest
+```
+
+For NVIDIA-only acquisition or offline rebuilding, the existing commands remain available:
+
+```bash
 # Resolve the current published snapshot once, then pin both snapshot and source.
-python -m tileops_weekly fetch --output data/latest
-python -m tileops_weekly build --input data/latest --output reports/latest
-python -m tileops_weekly validate reports/latest
+python -m tileops_weekly fetch --output data/nvidia-only
+python -m tileops_weekly build --input data/nvidia-only --output reports/nvidia-only
+python -m tileops_weekly validate reports/nvidia-only
 ```
 
 Open `reports/latest/result.html` locally. Download links and navigation work without a web server. Output directories must be empty; use a new directory for every build to avoid mixing old and new files.
@@ -105,7 +112,7 @@ New reports declare `aggregation_method=arithmetic` and `aggregation_dtype_scope
 
 - **CI** runs package tests and lint on pushes/PRs, using synthetic fixtures without GPUs or network test dependencies.
 - **Weekly report** can be dispatched with a snapshot ref and also runs Mondays at 01:00 UTC (09:00 Asia/Shanghai). It fetches the latest published snapshot, builds/validates the report, and uploads the full report and evidence as Actions artifacts (90 days). It does not select a run merely because the entire workflow passed; snapshot publication and per-suite evidence are recorded independently.
-- The Monday report also looks up the preceding Friday in `Asia/Shanghai` and fetches `ascend950-weekly-results` from `yyttt6/TileOPs.github.io`'s `ascend950-nightly.yml` on `main`. It checks GitHub's artifact digest and the producer's measurement date, run ID, attempt and source commit. An absent/expired package or unavailable GitHub access leaves a visible gap in the bundle. An invalid package fails validation. An incomplete snapshot is labelled in its tab.
+- The Monday report also looks up the preceding Friday in `Asia/Shanghai` and fetches `ascend950-weekly-results` from `yyttt6/TileOPs.github.io`'s `ascend950-nightly.yml` on `main`. It checks GitHub's artifact digest and the producer's measurement date, run ID, attempt and source commit. An absent/expired package leaves a visible availability notice. Access errors and invalid packages fail the Action while preserving other sources' reports and the diagnostic evidence. An incomplete snapshot is labelled in its tab.
 
 To reproduce a particular Ascend edition alongside a fetched NVIDIA snapshot:
 
@@ -127,5 +134,5 @@ python -m pytest -q
 python -m ruff check src tests
 ```
 
-The implementation separates acquisition (`fetch.py`), pinned-source enrichment (`source.py`), normalization (`parse.py`), export (`report.py`), rendering (`render.py`), and validation (`validate.py`). Extend consumer-side resolution before requesting producer changes. Never guess a missing test outcome or infer original stderr from text that merely looks like an error.
+Source-specific acquisition, interpretation, export and validation live in `sources/nvidia/` and `sources/ascend/`. Shared `weekly.py` orchestrates collection; `report.py`, `render.py` and `validate.py` assemble and validate the bundle. See [adding a source](docs/SOURCE_ADAPTERS.md) for the internal interface and failure policy. Extend consumer-side resolution before requesting producer changes. Never guess a missing test outcome or infer original stderr from text that merely looks like an error.
 

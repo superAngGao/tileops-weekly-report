@@ -50,28 +50,13 @@ def status(value):
     return f'<span class="{css}">{esc(value)}</span>'
 
 
-def render_run(output: Path, summary, details, execution, *, columns=CSV_DTYPES):
+def render_run(output: Path, summary, details, execution, *, columns=CSV_DTYPES, notice="", extra_links="", extra_details=""):
     env = summary["env"]
     cards = ''.join(f'<div class="card"><div class="muted">{esc(k)}</div><div class="stat">{esc(v)}</div></div>'
                     for k, v in [("Operators", summary["total_ops"]),
                                  ("Correctness cases", execution["case_counts"]["accuracy"]),
                                  ("Benchmark cases", execution["case_counts"]["performance"]),
                                  ("Unassociated correctness", execution["unassociated_accuracy"])])
-    ascend = execution.get("source_format") == "ascend950-weekly"
-    if ascend:
-        extra_links = ""
-        notice = ("Ascend 950 producer measurements. Each case uses its fastest eligible baseline. "
-                  "PerfAvg gives each available dtype mean equal weight. Logs contain producer-generated "
-                  "case status and device timings.")
-        if not execution["complete"]:
-            notice += " The producer marked this snapshot incomplete."
-    else:
-        extra_links = (' · <a href="details/gaps.json">Information gaps</a> · '
-                       '<a href="details/cases.json">All normalized cases</a>')
-        notice = ("This report consumes existing results; it does not rerun tests. "
-                  "Source-derived associations describe test intent. Stream availability is recorded in log_sources.json; "
-                  "empty files alone do not establish availability. Performance averages use eligible workload arithmetic "
-                  "means within each dtype, then equal-weight displayed dtype groups. Other dtypes remain in details. Passed describes execution, not speed.")
     body = ('<div class="hero"><div class="eyebrow">TileOPs · Nightly evidence / Weekly report</div>'
             f'<h1>{esc(execution["label"])}</h1><p class="muted">Source commit '
             f'<code>{esc(execution["source_commit"][:12])}</code> · Run {esc(execution["run_id"])}'
@@ -114,10 +99,6 @@ def render_run(output: Path, summary, details, execution, *, columns=CSV_DTYPES)
                       reading["baseline"]["tag"] if reading["baseline"] else "—",
                       num(reading["speedup"]), reading["parameter_status"], reading["ratio_reason"] or ""]
             perf_rows.append('<tr>' + ''.join(f'<td>{esc(v)}</td>' for v in values) + '</tr>')
-        extra_details = "" if ascend else (
-            '<p><a href="accuracy_status.log">Accuracy status lines</a> · '
-            '<a href="performance_combined.log">Performance combined log excerpts</a> · '
-            '<a href="log_sources.json">Log provenance</a> · <a href="cases.json">Cases and associations</a></p>')
         page = (f'<p><a href="../result.html">← All operators</a></p><div class="hero">'
                 f'<div class="eyebrow">Operator evidence</div><h1>{esc(op)}</h1><div class="links">{links}</div>'
                 f'{extra_details}</div>'

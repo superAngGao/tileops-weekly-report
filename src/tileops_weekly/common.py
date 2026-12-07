@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import math
@@ -89,3 +90,12 @@ def relative_path(root: Path, value: str) -> Path:
         raise ValueError(f"Path escapes root: {value!r}")
     return target
 
+
+def csv_file(path, fields, rows):
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(fields)
+        for row in rows:
+            writer.writerow([f"{v:.3f}" if isinstance(v, float) else
+                             "'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@"))
+                             else v for v in row])

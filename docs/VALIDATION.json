@@ -43,5 +43,33 @@
       "Exported stream content and provenance validated against source XML"
     ],
     "limitation": "Latest fetched snapshot predates the upstream merge. New-format capture is verified with real CPU pytest output and synthetic evidence, not a post-merge GPU Nightly run."
+  },
+  "source_adapter_refactor": {
+    "date": "2026-12-07",
+    "baseline_commit": "b7d29ed3ab79c8f15a07e5c8df8cb226f991f740",
+    "inputs": {
+      "nvidia_snapshot": "df77d6f9672157083cd963659cbd674fbbfbce8e",
+      "nvidia_run": "47670325600",
+      "ascend_run": "47168607908",
+      "ascend_artifact": "15769328393"
+    },
+    "offline_comparison": {
+      "files_before": 3915,
+      "files_after": 3915,
+      "added": 0,
+      "removed": 0,
+      "content_differences": 0,
+      "excluded_fields": [
+        "bundle.json.generated_at"
+      ]
+    },
+    "unit_tests_passed": 34,
+    "checks": [
+      "Sequential four-source orchestration with independent ready, access-failed and unavailable states",
+      "Export and HTML-link failures preserve evidence and do not block the next source",
+      "Configuration and occupied destinations rejected before collection",
+      "Legacy receipt-free evidence and strict build commands preserved",
+      "Ruff and Actionlint passed"
+    ]
   }
 }

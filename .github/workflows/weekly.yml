@@ -30,23 +30,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install .
-      - name: Fetch immutable source and artifacts
+      - name: Collect sources, build and validate
         env:
           GH_TOKEN: ${{ secrets.NIGHTLY_READ_TOKEN || github.token }}
           SNAPSHOT_REF: ${{ inputs.snapshot_ref || 'snapshots' }}
-        run: python -m tileops_weekly fetch --ref "$SNAPSHOT_REF" --output data/run
-      - name: Fetch Ascend 950 weekly evidence
-        env:
-          GH_TOKEN: ${{ secrets.NIGHTLY_READ_TOKEN || github.token }}
           ASCEND_FRIDAY: ${{ inputs.ascend_friday }}
-        run: |
-          args=(--output data/ascend --allow-unavailable)
-          if [[ -n "$ASCEND_FRIDAY" ]]; then args+=(--friday "$ASCEND_FRIDAY"); fi
-          python -m tileops_weekly fetch-ascend "${args[@]}"
-      - name: Build and validate the report
-        run: |
-          python -m tileops_weekly build --input data/run --input data/ascend --output reports/weekly
-          python -m tileops_weekly validate reports/weekly
+        run: python -m tileops_weekly run --config sources.yml --data-dir data --output reports/weekly
       - name: Archive report and evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -54,8 +43,7 @@ jobs:
           name: weekly-report-${{ github.run_id }}
           path: |
             reports/weekly/
-            data/run/
-            data/ascend/
+            data/
           retention-days: 90
           if-no-files-found: warn
 

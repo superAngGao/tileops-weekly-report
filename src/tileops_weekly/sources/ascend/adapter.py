@@ -17,9 +17,10 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from .common import DTYPES, FILES, arithmetic_mean, digest, positive, read_json, write_json
-from .fetch import GitHubError, api, gh
-from .render import render_run
+from ...common import DTYPES, FILES, arithmetic_mean, digest, positive, read_json, write_json
+from ...github import GitHubError, api, gh
+from ...render import render_run
+from ...sources import CollectionResult
 
 REPO = "yyttt6/TileOPs.github.io"
 WORKFLOW = "ascend950-nightly.yml"
@@ -321,5 +322,58 @@ def export_ascend(raw, folder, label):
         "label": label or f"Ascend 950 · {source['friday']} · {n['run_id']}",
     }
     write_json(folder / "execution.json", execution)
-    render_run(folder, summary, details, execution, columns=columns)
+    notice = ("Ascend 950 producer measurements. Each case uses its fastest eligible baseline. "
+              "PerfAvg gives each available dtype mean equal weight. Logs contain producer-generated "
+              "case status and device timings.")
+    if not execution["complete"]:
+        notice += " The producer marked this snapshot incomplete."
+    render_run(folder, summary, details, execution, columns=columns, notice=notice)
     return execution
+
+
+def collect(config, output_dir):
+    options = dict(config)
+    friday = options.pop("friday", None)
+    if options:
+        raise ValueError(f"Unknown Ascend options: {sorted(options)}")
+    result = fetch_ascend(output_dir, date.fromisoformat(str(friday)) if friday else None)
+    return CollectionResult(output_dir, "unavailable" if result.get("notice") else "ready",
+                            result.get("notice"))
+
+
+def matches_input(raw):
+    return (raw / "ascend.json").is_file()
+
+
+def input_notice(raw):
+    source = read_json(raw / "ascend.json")
+    if source.get("source_format") != FORMAT:
+        raise ValueError("Unknown weekly producer")
+    return source.get("notice")
+
+
+def export(raw, output_dir, label=None):
+    return export_ascend(raw, output_dir, label)
+
+
+def validate(run, item):
+    summary = read_json(run / "summary.json")
+    execution = read_json(run / "execution.json")
+    _, _, counts, _ = read_run(run, execution)
+    if (counts != execution["case_counts"] or execution["source_commit"] != summary["nightly"]["commit"]
+            or execution["complete"] != summary["nightly"]["complete"]
+            or execution["baseline_release"] != summary["nightly"]["baseline_release"]
+            or item["source_commit"] != execution["source_commit"] or item["run_id"] != execution["run_id"]):
+        raise ValueError("Ascend execution metadata disagrees with evidence")
+
+
+def register_commands(commands):
+    parser = commands.add_parser("fetch-ascend", help="Fetch a Friday Ascend 950 weekly artifact")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--allow-unavailable", action="store_true")
+    parser.add_argument("--friday", type=date.fromisoformat, help="Beijing report date (latest Friday by default)")
+    parser.set_defaults(handler=_fetch_command)
+
+
+def _fetch_command(args):
+    return fetch_ascend(args.output, args.friday, allow_unavailable=args.allow_unavailable)

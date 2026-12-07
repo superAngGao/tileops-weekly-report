@@ -1,0 +1,12 @@
+schema_version: 1
+sources:
+  - id: nvidia
+    adapter: nvidia
+    options:
+      ref: snapshots
+    options_from_env:
+      ref: SNAPSHOT_REF
+  - id: ascend
+    adapter: ascend
+    options_from_env:
+      friday: ASCEND_FRIDAY
