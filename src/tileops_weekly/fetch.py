@@ -16,13 +16,17 @@ ARTIFACT_FILES = {"bench_results.xml", "test_results.xml", "tileops_benchmarks.l
                   "tileops_op_test.log", "env.json", "bench_coverage.md"}
 
 
+class GitHubError(RuntimeError):
+    """GitHub CLI failed to retrieve the requested evidence."""
+
+
 def gh(endpoint: str, *, raw=False) -> bytes:
     args = ["gh", "api", endpoint]
     if raw:
         args += ["-H", "Accept: application/vnd.github.raw+json"]
     result = subprocess.run(args, capture_output=True, timeout=300, check=False)
     if result.returncode:
-        raise RuntimeError(result.stderr.decode("utf-8", errors="replace").strip())
+        raise GitHubError(result.stderr.decode("utf-8", errors="replace").strip())
     return result.stdout
 
 

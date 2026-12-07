@@ -425,3 +425,13 @@ def test_unknown_dtype_not_folded_into_op_average(evidence, tmp_path):
     assert validate(tmp_path / "report")["valid"]
     csv_text = (tmp_path / "report/runs/execution-1/result.csv").read_text()
     assert '5.000' in csv_text
+
+
+def test_missing_ascend_shows_gap_alongside_nv(evidence, tmp_path):
+    raw = tmp_path / "missing"
+    note = "Ascend 950: no weekly artifact for 2026-12-04."
+    write_json(raw / "ascend.json", {"source_format": "ascend950-weekly", "notice": note})
+    out = tmp_path / "mixed"
+    items = build([evidence, raw], out)
+    assert len(items) == 1 and validate(out)["valid"]
+    assert note in (out / "result.html").read_text()

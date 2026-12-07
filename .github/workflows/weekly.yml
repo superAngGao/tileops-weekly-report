@@ -6,6 +6,10 @@ on:
         description: 'Snapshot ref or commit in tile-ai/TileOPs-nightly'
         default: snapshots
         required: true
+      ascend_friday:
+        description: 'Ascend report date in Beijing (YYYY-MM-DD; defaults to the latest Friday)'
+        type: string
+        required: false
   schedule:
     - cron: '0 1 * * 1'
 permissions:
@@ -31,9 +35,17 @@ jobs:
           GH_TOKEN: ${{ secrets.NIGHTLY_READ_TOKEN || github.token }}
           SNAPSHOT_REF: ${{ inputs.snapshot_ref || 'snapshots' }}
         run: python -m tileops_weekly fetch --ref "$SNAPSHOT_REF" --output data/run
+      - name: Fetch Ascend 950 weekly evidence
+        env:
+          GH_TOKEN: ${{ secrets.NIGHTLY_READ_TOKEN || github.token }}
+          ASCEND_FRIDAY: ${{ inputs.ascend_friday }}
+        run: |
+          args=(--output data/ascend --allow-unavailable)
+          if [[ -n "$ASCEND_FRIDAY" ]]; then args+=(--friday "$ASCEND_FRIDAY"); fi
+          python -m tileops_weekly fetch-ascend "${args[@]}"
       - name: Build and validate the report
         run: |
-          python -m tileops_weekly build --input data/run --output reports/weekly
+          python -m tileops_weekly build --input data/run --input data/ascend --output reports/weekly
           python -m tileops_weekly validate reports/weekly
       - name: Archive report and evidence
         if: ${{ always() }}
@@ -43,6 +55,7 @@ jobs:
           path: |
             reports/weekly/
             data/run/
+            data/ascend/
           retention-days: 90
           if-no-files-found: warn
 

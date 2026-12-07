@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date
 from pathlib import Path
 
+from .ascend import fetch_ascend
 from .fetch import fetch
 from .report import build
 from .validate import validate
@@ -18,6 +20,11 @@ def main():
     get.add_argument("--ref", default="snapshots", help="Snapshot ref, resolved once to an immutable commit")
     get.add_argument("--source-repo", default="tile-ai/TileOPs")
     get.add_argument("--no-logs", action="store_true")
+    ascend = commands.add_parser("fetch-ascend", help="Fetch a Friday Ascend 950 weekly artifact")
+    ascend.add_argument("--output", type=Path, required=True)
+    ascend.add_argument("--allow-unavailable", action="store_true",
+                        help="Record GitHub access errors as a visible gap in a multi-run report")
+    ascend.add_argument("--friday", type=date.fromisoformat, help="Beijing report date (default: latest Friday)")
     report = commands.add_parser("build", help="Build reports offline from one or more fetched inputs")
     report.add_argument("--input", type=Path, action="append", required=True)
     report.add_argument("--output", type=Path, required=True)
@@ -30,6 +37,8 @@ def main():
             result = fetch(args.output, snapshot_repo=args.snapshot_repo, ref=args.ref,
                            source_repo=args.source_repo, logs=not args.no_logs)
             print(json.dumps({k: result[k] for k in ("run_id", "source_commit", "snapshot_commit", "issues")}, indent=2))
+        elif args.command == "fetch-ascend":
+            print(json.dumps(fetch_ascend(args.output, args.friday, allow_unavailable=args.allow_unavailable), indent=2))
         elif args.command == "build":
             print(json.dumps(build(args.input, args.output, args.label), indent=2))
         else:
