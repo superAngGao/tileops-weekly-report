@@ -32,7 +32,7 @@ python -m tileops_weekly build \
   --output reports/comparison
 ```
 
-Inputs are rendered in the order supplied. They are separate observations, not pooled performance samples. There is no cross-device global speedup. Other producers can add an ingestion adapter later; this first release consumes TileOPs' existing Nightly format.
+Inputs are rendered in the order supplied. They are separate observations, not pooled performance samples. There is no cross-device global speedup. The Ascend 950 adapter reads the weekly interchange artifact produced by `yyttt6/TileOPs.github.io`.
 
 ## What is implemented
 
@@ -105,7 +105,17 @@ New reports declare `aggregation_method=arithmetic` and `aggregation_dtype_scope
 
 - **CI** runs package tests and lint on pushes/PRs, using synthetic fixtures without GPUs or network test dependencies.
 - **Weekly report** can be dispatched with a snapshot ref and also runs Mondays at 01:00 UTC (09:00 Asia/Shanghai). It fetches the latest published snapshot, builds/validates the report, and uploads the full report and evidence as Actions artifacts (90 days). It does not select a run merely because the entire workflow passed; snapshot publication and per-suite evidence are recorded independently.
-- The initial job consumes one snapshot. Use repeatable `--input` locally for multiple runs/devices. Long-term database/history regression detection, third-party producer adapters, and automatic Pages publication are not part of this first release.
+- The Monday report also looks up the preceding Friday in `Asia/Shanghai` and fetches `ascend950-weekly-results` from `yyttt6/TileOPs.github.io`'s `ascend950-nightly.yml` on `main`. It checks GitHub's artifact digest and the producer's measurement date, run ID, attempt and source commit. An absent/expired package or unavailable GitHub access leaves a visible gap in the bundle. An invalid package fails validation. An incomplete snapshot is labelled in its tab.
+
+To reproduce a particular Ascend edition alongside a fetched NVIDIA snapshot:
+
+```bash
+python -m tileops_weekly fetch-ascend --friday 2026-12-04 --output data/ascend
+python -m tileops_weekly build --input data/latest --input data/ascend --output reports/combined
+python -m tileops_weekly validate reports/combined
+```
+
+The Actions dispatch input `ascend_friday` accepts the same date. For cross-repository download, configure `NIGHTLY_READ_TOKEN` with Actions read access to the source repositories. The fetched tarball, artifact ID and checksums are included under `data/ascend/`. The Ascend tab preserves the producer's per-case baseline identities, device milliseconds, dtype columns and equal-weight dtype average. Its per-operator logs are producer-generated status/timing summaries.
 
 Upstream Actions logs expire (currently 14 days); the published snapshot repository does not retain them. Fetch promptly. A token that can read public Actions artifacts is needed; if a restricted workflow token cannot access them, the report retains available snapshot data and records the missing log source. Use a suitable `GH_TOKEN` for a full fetch.
 

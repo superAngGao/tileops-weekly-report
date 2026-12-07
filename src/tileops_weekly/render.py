@@ -50,24 +50,34 @@ def status(value):
     return f'<span class="{css}">{esc(value)}</span>'
 
 
-def render_run(output: Path, summary, details, execution):
+def render_run(output: Path, summary, details, execution, *, columns=CSV_DTYPES):
     env = summary["env"]
     cards = ''.join(f'<div class="card"><div class="muted">{esc(k)}</div><div class="stat">{esc(v)}</div></div>'
                     for k, v in [("Operators", summary["total_ops"]),
                                  ("Correctness cases", execution["case_counts"]["accuracy"]),
                                  ("Benchmark cases", execution["case_counts"]["performance"]),
                                  ("Unassociated correctness", execution["unassociated_accuracy"])])
+    ascend = execution.get("source_format") == "ascend950-weekly"
+    if ascend:
+        extra_links = ""
+        notice = ("Ascend 950 producer measurements. Each case uses its fastest eligible baseline. "
+                  "PerfAvg gives each available dtype mean equal weight. Logs contain producer-generated "
+                  "case status and device timings.")
+        if not execution["complete"]:
+            notice += " The producer marked this snapshot incomplete."
+    else:
+        extra_links = (' · <a href="details/gaps.json">Information gaps</a> · '
+                       '<a href="details/cases.json">All normalized cases</a>')
+        notice = ("This report consumes existing results; it does not rerun tests. "
+                  "Source-derived associations describe test intent. Stream availability is recorded in log_sources.json; "
+                  "empty files alone do not establish availability. Performance averages use eligible workload arithmetic "
+                  "means within each dtype, then equal-weight displayed dtype groups. Other dtypes remain in details. Passed describes execution, not speed.")
     body = ('<div class="hero"><div class="eyebrow">TileOPs · Nightly evidence / Weekly report</div>'
             f'<h1>{esc(execution["label"])}</h1><p class="muted">Source commit '
             f'<code>{esc(execution["source_commit"][:12])}</code> · Run {esc(execution["run_id"])}'
             '</p><div class="links"><a href="result.csv">Operator CSV</a> · '
-            '<a href="summary.json">Summary JSON</a> · <a href="execution.json">Provenance</a> · '
-            '<a href="details/gaps.json">Information gaps</a> · '
-            '<a href="details/cases.json">All normalized cases</a></div></div>'
-            '<div class="notice">This report consumes existing results; it does not rerun tests. '
-            'Source-derived associations describe test intent. Stream availability is recorded in log_sources.json; '
-            'empty files alone do not establish availability. Performance averages use eligible workload arithmetic '
-            'means within each dtype, then equal-weight displayed dtype groups. Other dtypes remain in details. Passed describes execution, not speed.</div>'
+            f'<a href="summary.json">Summary JSON</a> · <a href="execution.json">Provenance</a>{extra_links}</div></div>'
+            f'<div class="notice">{esc(notice)}</div>'
             f'<div class="cards">{cards}</div><details class="card"><summary>Environment and source</summary>'
             '<table class="env">' + ''.join(f'<tr><th>{esc(k)}</th><td>{esc(v)}</td></tr>'
                                             for k, v in env.items()) + '</table></details>'
@@ -75,7 +85,7 @@ def render_run(output: Path, summary, details, execution):
             '<select id="filter" aria-label="Filter operators"><option value="all">All operators</option>'
             '<option value="issues">Failed / missing results</option><option value="slow">Below baseline</option>'
             '</select><span id="count" class="muted"></span></div>')
-    headers = ["#", "Operator", "Accuracy", "Pass / fail / skip", "Performance", *CSV_DTYPES,
+    headers = ["#", "Operator", "Accuracy", "Pass / fail / skip", "Performance", *columns,
                "PerfAvg · arithmetic", "Notes"]
     rows = []
     for i, (op, item) in enumerate(summary["result"].items(), 1):
@@ -84,12 +94,12 @@ def render_run(output: Path, summary, details, execution):
         values = [str(i), f'<a class="op" href="{esc(ext["directory"])}/details.html">{esc(op)}</a>',
                   status(acc["status"]), f'{acc["passed"]} / {acc["failed"]} / {acc["skipped"]}',
                   status(perf["status"])]
-        for dtype in CSV_DTYPES:
+        for dtype in columns:
             speed = perf["data"].get(dtype, {}).get("speedup")
             css = "muted" if speed is None else "bad" if speed < 1 else "good"
             values.append(f'<span class="{css}">{num(speed)}</span>')
         values += [num(ext["average"]), '<details><summary>Evidence notes</summary>'
-                   + esc(acc["note"] or "") + '</details>']
+                   + esc(acc.get("note") or perf.get("note") or "") + '</details>']
         issue = acc["status"] not in {"Passed", "Skipped"} or perf["status"] not in {"Passed", "Skipped"}
         slow = ext["average"] is not None and ext["average"] < 1
         cells = ''.join(f'<td>{v}</td>' if j != len(values)-1 else f'<td class="note">{v}</td>'
@@ -104,11 +114,14 @@ def render_run(output: Path, summary, details, execution):
                       reading["baseline"]["tag"] if reading["baseline"] else "—",
                       num(reading["speedup"]), reading["parameter_status"], reading["ratio_reason"] or ""]
             perf_rows.append('<tr>' + ''.join(f'<td>{esc(v)}</td>' for v in values) + '</tr>')
+        extra_details = "" if ascend else (
+            '<p><a href="accuracy_status.log">Accuracy status lines</a> · '
+            '<a href="performance_combined.log">Performance combined log excerpts</a> · '
+            '<a href="log_sources.json">Log provenance</a> · <a href="cases.json">Cases and associations</a></p>')
         page = (f'<p><a href="../result.html">← All operators</a></p><div class="hero">'
                 f'<div class="eyebrow">Operator evidence</div><h1>{esc(op)}</h1><div class="links">{links}</div>'
-                '<p><a href="accuracy_status.log">Accuracy status lines</a> · <a href="performance_combined.log">Performance combined log excerpts</a> · '
-                '<a href="log_sources.json">Log provenance</a> · <a href="cases.json">Cases and associations</a></p></div>'
-                f'<div class="notice">{esc(acc["note"] or "See provenance for evidence scope.")}</div>'
+                f'{extra_details}</div>'
+                f'<div class="notice">{esc(acc.get("note") or perf.get("note") or "See provenance for evidence scope.")}</div>'
                 '<h2>Benchmark workloads</h2><div class="scroll"><table><thead><tr>'
                 + ''.join(f'<th>{x}</th>' for x in ["Workload", "Dtype", "Outcome", "Busy ms", "Baseline",
                                                     "Speedup", "Parameters", "Reason"])
@@ -120,7 +133,8 @@ def render_run(output: Path, summary, details, execution):
     (output / "result.html").write_text(document(execution["label"], body, script), encoding="utf-8")
 
 
-def render_bundle(output: Path, entries):
+def render_bundle(output: Path, entries, notices=()):
+    messages = "".join(f'<p class="notice">{esc(note)}</p>' for note in notices)
     tabs = ''.join(f'<button role="tab" aria-selected="{str(i==0).lower()}" data-src="{esc(e["path"])}/result.html">{esc(e["label"])}</button>'
                    for i, e in enumerate(entries))
     body = ('<div class="hero"><div class="eyebrow">TileOPs · Weekly observatory</div>'
@@ -128,7 +142,7 @@ def render_bundle(output: Path, entries):
             'published Nightly runs. Each tab retains its own environment, results and provenance.</p>'
             '<a href="bundle.json">Bundle index</a> · <a href="executions.csv">Execution CSV</a> · '
             '<a href="validation.json">Package validation</a></div>'
-            f'<div class="toolbar" role="tablist">{tabs}</div>'
+            f'{messages}<div class="toolbar" role="tablist">{tabs}</div>'
             f'<iframe id="report" title="Selected Nightly report" src="{esc(entries[0]["path"])}/result.html"></iframe>')
     script = """document.querySelectorAll('[role=tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[role=tab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));document.querySelector('#report').src=b.dataset.src;}));"""
     (output / "result.html").write_text(document("TileOPs Weekly Report", body, script), encoding="utf-8")

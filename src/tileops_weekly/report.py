@@ -7,7 +7,8 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .common import CSV_DTYPES, CSV_FIELDS, FILES, arithmetic_mean, safe_name, write_json
+from .ascend import FORMAT, export_ascend
+from .common import CSV_DTYPES, CSV_FIELDS, FILES, arithmetic_mean, read_json, safe_name, write_json
 from .parse import normalize
 from .render import render_bundle, render_run
 from .streams import CAPTURE_SCOPE, TAGS, coverage, fidelity, render_stream
@@ -225,20 +226,31 @@ def build(inputs: list[Path], output: Path, labels=None):
     output.mkdir(parents=True, exist_ok=True)
     if labels and len(labels) != len(inputs):
         raise ValueError("Provide one label per input")
-    entries = []
+    entries, notices = [], []
     for i, raw in enumerate(inputs):
         execution_id = f"execution-{i+1}"
         relative = f"runs/{execution_id}"
-        execution = export_run(raw, output / relative, labels[i] if labels else None)
+        exporter = export_run
+        if (raw / "ascend.json").is_file():
+            source = read_json(raw / "ascend.json")
+            if source.get("source_format") != FORMAT:
+                raise ValueError("Unknown weekly producer")
+            if "notice" in source:
+                notices.append(source["notice"])
+                continue
+            exporter = export_ascend
+        execution = exporter(raw, output / relative, labels[i] if labels else None)
         entries.append({"execution_id": execution_id, "path": relative,
                         "label": execution["label"], "run_id": execution["run_id"],
                         "source_commit": execution["source_commit"],
                         "unassociated_accuracy": execution["unassociated_accuracy"],
                         "stream_fidelity": execution["stream_fidelity"]})
+    if not entries:
+        raise ValueError("No input contains a reportable execution")
     write_json(output / "bundle.json", {"schema_version": "0.1", "generated_at": datetime.now(UTC).isoformat(),
-                                        "executions": entries})
+                                        "executions": entries, "notices": notices})
     csv_file(output / "executions.csv", list(entries[0]), [list(e.values()) for e in entries])
-    render_bundle(output, entries)
+    render_bundle(output, entries, notices)
     from .validate import validate
     validation = validate(output)
     write_json(output / "validation.json", validation)

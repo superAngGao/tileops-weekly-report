@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from .ascend import FORMAT, read_run
 from .common import (
     CSV_DTYPES,
     CSV_FIELDS,
@@ -47,6 +48,14 @@ def validate(root: Path):
             run = relative_path(root, item["path"])
             summary = read_json(run / "summary.json")
             execution = read_json(run / "execution.json")
+            if execution.get("source_format") == FORMAT:
+                _, _, counts, _ = read_run(run, execution)
+                if (counts != execution["case_counts"] or execution["source_commit"] != summary["nightly"]["commit"]
+                        or execution["complete"] != summary["nightly"]["complete"]
+                        or execution["baseline_release"] != summary["nightly"]["baseline_release"]
+                        or item["source_commit"] != execution["source_commit"] or item["run_id"] != execution["run_id"]):
+                    raise ValueError("Ascend execution metadata disagrees with evidence")
+                continue
             cases = read_json(run / "details/cases.json")
             method = execution.get("aggregation_method", "geometric")  # pre-0.2 reports
             if method not in {"arithmetic", "geometric"}:
