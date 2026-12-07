@@ -70,6 +70,29 @@
       "Configuration and occupied destinations rejected before collection",
       "Legacy receipt-free evidence and strict build commands preserved",
       "Ruff and Actionlint passed"
-    ]
+    ],
+    "cloud_validation": {
+      "run": "https://github.com/superAngGao/tileops-weekly-report/actions/runs/47809061396",
+      "artifact_id": 16052889726,
+      "code_commit": "9d7c22a",
+      "baseline_run": "https://github.com/superAngGao/tileops-weekly-report/actions/runs/47795195746",
+      "collection_status": {
+        "nvidia": "ready",
+        "ascend": "ready"
+      },
+      "valid": true,
+      "notices": [],
+      "report_files_compared": 3915,
+      "added": 0,
+      "removed": 0,
+      "content_differences": 0,
+      "excluded_fields": [
+        "bundle.json.generated_at"
+      ],
+      "ci_python_versions": [
+        "3.11",
+        "3.14"
+      ]
+    }
   }
 }
