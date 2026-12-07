@@ -19,5 +19,29 @@
     "mobile viewport has no outer horizontal overflow",
     "no browser script errors"
   ],
-  "limitations": "Source associations are declared intent, not runtime traces; remaining associations are consumer-side work. Separate legacy streams are not fully preserved."
+  "limitations": "Source associations are declared intent, not runtime traces; remaining associations are consumer-side work. Separate legacy streams are not fully preserved.",
+  "logging_update": {
+    "date": "2026-12-07",
+    "upstream_pr": "https://github.com/tile-ai/TileOPs/pull/3327",
+    "snapshot_commit": "df77d6f9672157083cd963659cbd674fbbfbce8e",
+    "source_commit": "4fed0def2114dfbc6d453b43f95273ccc4688349",
+    "source_run": "https://github.com/tile-ai/TileOPs/actions/runs/47670325600",
+    "operators": 215,
+    "case_counts": {
+      "accuracy": 2489,
+      "performance": 2017
+    },
+    "unassociated_accuracy": 190,
+    "manifest_matched_performance": 2017,
+    "tests_passed": 19,
+    "checks": [
+      "Real legacy snapshot rebuilt and validated with arithmetic aggregation",
+      "Previously generated geometric report still validates",
+      "Real standalone pytest pass/fail/runtime-skip XML exported into separate Op logs",
+      "Empty/missing/repeated elements, shared and unassociated cases checked",
+      "Reference fp16 arithmetic mean and displayed-dtype weighting checked",
+      "Exported stream content and provenance validated against source XML"
+    ],
+    "limitation": "Latest fetched snapshot predates the upstream merge. New-format capture is verified with real CPU pytest output and synthetic evidence, not a post-merge GPU Nightly run."
+  }
 }

@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import re
+import statistics
 from pathlib import Path, PurePosixPath
 
 DTYPES = {"float16": "fp16", "float32": "fp32", "bfloat16": "bf16",
@@ -59,6 +60,15 @@ def geomean(values):
     if not all(positive(v) for v in values):
         raise ValueError("geomean requires positive finite values")
     return math.exp(math.fsum(math.log(v) for v in values) / len(values))
+
+
+def arithmetic_mean(values):
+    values = list(values)
+    if not values:
+        return None
+    if not all(positive(v) for v in values):
+        raise ValueError("arithmetic mean requires positive finite values")
+    return statistics.fmean(values)
 
 
 def safe_name(value: str) -> str:

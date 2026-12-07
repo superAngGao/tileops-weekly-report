@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .common import digest, number, positive, read_json, relative_path
 from .source import SourceIndex
+from .streams import coverage
 
 
 def xml_cases(path: Path):
@@ -17,7 +18,7 @@ def xml_cases(path: Path):
         raise ValueError("Unsupported or oversized XML")
     rows = []
     identities = Counter()
-    for tc in ET.fromstring(data).iter("testcase"):
+    for junit_index, tc in enumerate(ET.fromstring(data).iter("testcase")):
         name, classname = tc.get("name", ""), tc.get("classname", "")
         case_id = classname + "::" + name
         identities[case_id] += 1
@@ -39,7 +40,10 @@ def xml_cases(path: Path):
                      "properties": props, "duplicate_properties": duplicates,
                      "op_ids": list(dict.fromkeys(filter(None, (props.get("ops") or
                                        props.get("op", "")).split(",")))),
-                     "streams": {tag: tc.findtext(tag) for tag in ("system-out", "system-err")}})
+                     "junit_index": junit_index,
+                     "streams": {tag: ''.join(e.text or "" for e in tc.findall(tag))
+                                 if tc.findall(tag) else None
+                                 for tag in ("system-out", "system-err")}})
     for row in rows:
         row["duplicate_identity"] = identities[row["id"]] > 1
         if row["duplicate_identity"]:
@@ -140,10 +144,6 @@ def normalize(raw: Path):
                 row.update(performance(row))
     unresolved = [r for r in suites["accuracy"] if not r["op_ids"]]
     gaps = [
-        {"id": "separate_streams", "category": "source_not_preserved",
-         "message": "Benchmark subprocess stdout/stderr were merged. Empty legacy stream files mean unavailable, not silent tests."},
-        {"id": "passed_test_capture", "category": "source_not_preserved",
-         "message": "Output captured inside passing pytest tests is not exported by the default configuration. Absence is not evidence of empty output."},
         {"id": "accuracy_association", "category": "consumer_resolution_pending",
          "count": len(unresolved), "message": "Unassociated cases include framework tests and unsupported source patterns; not automatically an upstream data loss."},
         {"id": "performance_parameters", "category": "consumer_resolution_pending",
@@ -152,6 +152,20 @@ def normalize(raw: Path):
         {"id": "runtime_trace", "category": "source_not_preserved",
          "message": "Source-derived associations describe test intent; all per-call outcomes, branch traces and multi-check errors are not serialized."},
     ]
+    stream_coverage = {suite: coverage(rows) for suite, rows in suites.items()}
+    missing_streams = {suite: {stream: info["missing_cases"] for stream, info in streams.items()}
+                       for suite, streams in stream_coverage.items()}
+    if any(n for counts in missing_streams.values() for n in counts.values()):
+        gaps.append({"id": "separate_streams", "category": "source_not_preserved",
+                     "missing_cases_by_stream": missing_streams,
+                     "message": "Some testcase stream elements are absent from JUnit. Merged session logs do not restore them; an absent element is not an empty captured stream."})
+    missing_passed = {suite: sum(r["outcome"] == "passed" and
+                                any(v is None for v in r["streams"].values()) for r in rows)
+                      for suite, rows in suites.items()}
+    if any(missing_passed.values()):
+        gaps.append({"id": "passed_test_capture", "category": "source_not_preserved",
+                     "missing_cases_by_suite": missing_passed,
+                     "message": "Some passing cases have no exported stdout or stderr element. No output content is inferred."})
     for suite, name in (("accuracy", "test_results.xml"), ("performance", "bench_results.xml")):
         if not (raw / name).exists():
             gaps.append({"id": f"missing_{suite}", "category": "source_unavailable",
@@ -159,4 +173,4 @@ def normalize(raw: Path):
     if not source.ops:
         raise ValueError("Pinned manifest is missing; fetch source evidence first")
     return {"schema_version": 1, "meta": meta, "fetch": fetch, "ops": source.ops,
-            "suites": suites, "gaps": gaps}
+            "suites": suites, "gaps": gaps, "stream_coverage": stream_coverage}

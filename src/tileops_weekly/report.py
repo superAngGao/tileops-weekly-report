@@ -7,9 +7,10 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .common import CSV_DTYPES, CSV_FIELDS, FILES, geomean, safe_name, write_json
+from .common import CSV_DTYPES, CSV_FIELDS, FILES, arithmetic_mean, safe_name, write_json
 from .parse import normalize
 from .render import render_bundle, render_run
+from .streams import CAPTURE_SCOPE, TAGS, coverage, fidelity, render_stream
 
 
 def status(rows):
@@ -68,7 +69,7 @@ def export_run(raw: Path, output: Path, label=None):
                "env": {**meta.get("environment", {}), "commit": meta.get("commit"),
                        "run_id": meta.get("run_id"), "candidate": "TileOPs",
                        "latency_unit": "ms (device busy time)",
-                       "aggregation": "geometric; equal workloads within dtype, equal dtype groups"},
+                       "aggregation": "arithmetic; equal workloads within dtype, equal displayed dtype groups"},
                "result": {}}
     details, csv_rows = {}, []
     for index, (op, spec) in enumerate(sorted(model["ops"].items()), 1):
@@ -79,7 +80,9 @@ def export_run(raw: Path, output: Path, label=None):
         perf = [r for r in suites["performance"] if op in r["op_ids"]]
         counts = Counter(r["outcome"] for r in acc)
         astat, pstat = status(acc), status(perf)
-        notes = ["Log streams not fully preserved; see log_sources.json."]
+        notes = [CAPTURE_SCOPE]
+        if any(v["missing_cases"] for rows in (acc, perf) for v in coverage(rows).values()):
+            notes.append("Some case streams are unavailable; see log_sources.json.")
         if unresolved:
             notes.append(f"{len(unresolved)} global correctness cases remain unassociated; Op coverage is not proven complete.")
         if any(r["attribution"]["method"] != "junit_property" for r in acc):
@@ -98,9 +101,9 @@ def export_run(raw: Path, output: Path, label=None):
         for dtype, readings in sorted(groups.items()):
             eligible = [r for r in readings if r["speedup"] is not None]
             data[dtype] = {"result": "OK" if eligible else "N/A",
-                           "speedup": geomean(r["speedup"] for r in eligible),
-                           "base": sum(r["baseline"]["metrics"]["device_busy_ms"] for r in eligible) if eligible else None,
-                           "gems": sum(r["candidate"]["device_busy_ms"] for r in eligible) if eligible else None,
+                           "speedup": arithmetic_mean(r["speedup"] for r in eligible),
+                           "base": arithmetic_mean(r["baseline"]["metrics"]["device_busy_ms"] for r in eligible),
+                           "gems": arithmetic_mean(r["candidate"]["device_busy_ms"] for r in eligible),
                            "shape_count": len(eligible)}
             rows = []
             for r in readings:
@@ -120,8 +123,8 @@ def export_run(raw: Path, output: Path, label=None):
                 "float8_e4m3fn": "f8-e4m3fn", "float8_e5m2": "f8-e5m2"}.items()}.get(dtype, dtype)
                 if dtype != "unknown" and not dtype.startswith("mixed[") else dtype,
                 "mode": "kernel", "level": "core", "result": rows})
-        average = geomean(d["speedup"] for dtype, d in data.items()
-                          if d["speedup"] is not None and dtype != "unknown")
+        average = arithmetic_mean(d["speedup"] for dtype, d in data.items()
+                                  if d["speedup"] is not None and dtype in CSV_DTYPES)
         perf_detail = {op: {"result": "passed" if pstat == "Passed" else "skipped" if pstat == "Skipped" else "failed",
                            "reason": ' '.join(notes), "test_case": perf[0]["id"],
                            "details": detail_groups}} if perf else {}
@@ -140,20 +143,26 @@ def export_run(raw: Path, output: Path, label=None):
         write_json(dest / "accuracy_result.json", acc_detail)
         write_json(dest / "performance_result.json", perf_detail)
         write_json(dest / "cases.json", {"accuracy": acc, "performance": perf})
-        sources = {"accuracy_stdout": [], "performance_combined": [],
-                   "accuracy_stderr": {"status": "unavailable", "reason": "No separate stream artifact"},
-                   "performance_stdout": {"status": "unavailable", "reason": "Source merged stdout/stderr"},
-                   "performance_stderr": {"status": "unavailable", "reason": "Source merged stdout/stderr"}}
+        sources = {"schema_version": "0.2", "accuracy_status": [], "performance_combined": []}
+        for suite, readings in (("accuracy", acc), ("performance", perf)):
+            for stream in TAGS:
+                text, provenance = render_stream(readings, suite, stream)
+                (dest / f"{suite}_{stream}.log").write_text(text, encoding="utf-8", newline="\n")
+                sources[f"{suite}_{stream}"] = provenance
         # Original stdout emitted by pytest: extract exact matching status lines only.
         identifiers = {r["classname"].replace(".", "/") + ".py::" + r["name"] for r in acc}
         extracted = []
         for n, line in enumerate(acc_lines, 1):
             if any(line.startswith(node + " ") for node in identifiers):
                 extracted.append(line)
-                sources["accuracy_stdout"].append({"source": "details/raw/tileops_op_test.log",
+                sources["accuracy_status"].append({"source": "details/raw/tileops_op_test.log",
                                                     "start_line": n, "end_line": n,
                                                     "scope": "pytest status line; not captured test output"})
-        (dest / "accuracy_stdout.log").write_text(''.join(extracted), encoding="utf-8")
+        (dest / "accuracy_status.log").write_text(''.join(extracted), encoding="utf-8", newline="\n")
+        # Preserve the legacy status-only stdout fallback, never mix it into JUnit capture.
+        if sources["accuracy_stdout"]["present_cases"] == 0 and extracted:
+            (dest / "accuracy_stdout.log").write_text(''.join(extracted), encoding="utf-8", newline="\n")
+            sources["accuracy_stdout"]["fallback"] = "accuracy_status.log"
         combined = []
         module_files = {r["classname"].replace(".", "/") + ".py" for r in perf}
         for file in sorted(module_files):
@@ -191,8 +200,10 @@ def export_run(raw: Path, output: Path, label=None):
                  "unassociated_accuracy": len(unresolved),
                  "source_recovered_accuracy": sum(r["attribution"]["method"] == "source_unique_candidate" for r in suites["accuracy"]),
                  "manifest_matched_performance": sum(r["parameter_status"].startswith("manifest_") for r in suites["performance"]),
-                 "coverage_status": "not_proven_complete", "stream_fidelity": "partial",
-                 "aggregation": "equal workloads within dtype, equal dtype groups; geometric means",
+                 "coverage_status": "not_proven_complete", "stream_fidelity": fidelity(suites),
+                 "stream_coverage": model["stream_coverage"], "stream_scope": CAPTURE_SCOPE,
+                 "aggregation": "equal workloads within dtype, equal displayed dtype groups; arithmetic means",
+                 "aggregation_method": "arithmetic", "aggregation_dtype_scope": "csv_columns",
                  "legacy_latency_unit": "device_busy_ms", "legacy_gems_field": "TileOPs candidate",
                  "issues": model["fetch"].get("issues", []), "details": "details/cases.json"}
     write_json(output / "summary.json", summary)

@@ -43,7 +43,8 @@ Inputs are rendered in the order supplied. They are separate observations, not p
 - Workload-ID to manifest association, parameter/default reconstruction, simple shape expression resolution, and dtype grouping. More complex expressions are retained symbolically with an explicit completeness marker.
 - Conservative correctness attribution from runtime properties first, then the pinned source's Op constructors, selector dictionaries, helper calls, and explicit parameter IDs. Source-derived associations are identified separately from runtime evidence. Ambiguous cases remain visible.
 - Fastest **eligible** baseline per workload. Ratios use device busy milliseconds, exclude unverified/noncomparable measurements, and require matching timing/cache preparation. A speedup below 1 does not fail execution.
-- Equal-workload geometric means within each dtype, followed by equal-dtype geometric means. Unknown dtype groups stay visible but are excluded from the Op aggregate.
+- Reference-aligned arithmetic means of eligible case speedups within each dtype, then an equal-weight arithmetic mean of the populated dtype columns displayed in the CSV/HTML. Unknown and non-displayed dtypes stay in the JSON/details but do not enter `PerfAvg`. Per-dtype `base` and `gems` are mean device busy times, not sums; mean speedup is the mean of case ratios, not the ratio of mean times.
+- Captured JUnit `<system-out>` / `<system-err>` exported separately per Op, with case identity, XML position and shared-case provenance. Availability and log gaps are computed from the input, not the source date or expected Nightly configuration.
 - Reference-shaped per-Op JSON and 19-column CSV, complete file inventory, portable relative paths, standalone execution pages, per-Op detail pages, search/filter controls, and multi-run tabs.
 - Package validation of identities, counts, aggregation, required files, log references, and HTML links.
 
@@ -67,6 +68,7 @@ reports/latest/
       performance_result.json
       performance_stdout.log
       performance_stderr.log
+      accuracy_status.log
       performance_combined.log
       log_sources.json
       cases.json
@@ -89,7 +91,13 @@ No.,ID,AccRes,AccStat(pass/fail/skip),PerfRes,fp16,fp32,bf16,cf64,int16,int32,in
 
 Legacy `latency`/`latency_base` mean **device busy ms**; native latency metrics remain in normalized records. `gbps` is decimal **GB/s**, converted from TB/s. Summary `total_duration` and per-Op `exit_code` are null when not directly established by the source. Per-Op durations are sums of associated testcase wall times, not an invented isolated session duration. Op-status counts and globally deduplicated case counts are different quantities.
 
-This is a **reference-shaped package with declared evidence limitations**, not a claim of end-to-end compatibility with unknown external consumers. In particular, the original requirement for separate stdout/stderr cannot be fully satisfied from legacy merged logs. All six legacy files exist; unavailable streams are empty and explicitly declared unavailable in `log_sources.json`/`execution.json`. Merged source excerpts go in `performance_combined.log`, never masquerade as separated streams, and identify their original line ranges and shared scope.
+This is a **reference-shaped package with declared evidence limitations**, not a claim of end-to-end compatibility with unknown external consumers. All six legacy files exist. New Nightly XML with per-case capture supplies the four per-Op stream logs; case headings identify each nonempty excerpt and the captured text is preserved. Shared cases are marked as shared, and unassociated case streams remain in `details/cases.json` and the original XML. Session-level benchmark excerpts remain in `performance_combined.log`.
+
+`log_sources.json` version `0.2` describes each stream as `available`, `partial`, `unavailable`, or `not_applicable`, with present/missing/empty case counts, missing IDs and XML references (zero-based `testcase_index`). An empty XML element is available empty capture; an absent element is unavailable. Repeated stream elements are concatenated in document order. `accuracy_status.log` retains pytest status lines separately. For old XML with no associated stdout elements, `accuracy_stdout.log` keeps the legacy status-only fallback, explicitly marked as a fallback and not as available case capture.
+
+Execution `stream_fidelity=junit_case_streams` means both elements exist for every observed case, **not** complete original process output. Pytest can omit runtime-skip teardown output; disabled capture, session output and forcibly terminated processes have further limits. `details/gaps.json` reports `separate_streams` only for missing case stream elements and `passed_test_capture` only for passing cases missing either element. Old snapshots retain their missing-log gaps.
+
+New reports declare `aggregation_method=arithmetic` and `aggregation_dtype_scope=csv_columns`. Existing reports without these fields remain validatable using the earlier geometric rule. The supplied reference's arithmetic aggregation is now the default; historical geometric reports need rebuilding for comparable averages.
 
 `Passed` means the associated test records passed. It does not establish complete Op coverage, numerical verification of every branch, or a performance win. Unassociated tests and unknown metadata are retained. Read [information gaps](docs/INFORMATION_GAPS.md) before interpreting missing fields.
 

@@ -65,9 +65,9 @@ def render_run(output: Path, summary, details, execution):
             '<a href="details/gaps.json">Information gaps</a> · '
             '<a href="details/cases.json">All normalized cases</a></div></div>'
             '<div class="notice">This report consumes existing results; it does not rerun tests. '
-            'Source-derived associations describe test intent. Empty stream files mean unavailable '
-            'evidence, not empty original output. Performance averages use eligible workload geometric '
-            'means within each dtype, then equal-weight dtype groups. Passed describes execution, not speed.</div>'
+            'Source-derived associations describe test intent. Stream availability is recorded in log_sources.json; '
+            'empty files alone do not establish availability. Performance averages use eligible workload arithmetic '
+            'means within each dtype, then equal-weight displayed dtype groups. Other dtypes remain in details. Passed describes execution, not speed.</div>'
             f'<div class="cards">{cards}</div><details class="card"><summary>Environment and source</summary>'
             '<table class="env">' + ''.join(f'<tr><th>{esc(k)}</th><td>{esc(v)}</td></tr>'
                                             for k, v in env.items()) + '</table></details>'
@@ -76,7 +76,7 @@ def render_run(output: Path, summary, details, execution):
             '<option value="issues">Failed / missing results</option><option value="slow">Below baseline</option>'
             '</select><span id="count" class="muted"></span></div>')
     headers = ["#", "Operator", "Accuracy", "Pass / fail / skip", "Performance", *CSV_DTYPES,
-               "PerfAvg · geo", "Notes"]
+               "PerfAvg · arithmetic", "Notes"]
     rows = []
     for i, (op, item) in enumerate(summary["result"].items(), 1):
         acc, perf = item["accuracy"], item["performance"]
@@ -106,7 +106,7 @@ def render_run(output: Path, summary, details, execution):
             perf_rows.append('<tr>' + ''.join(f'<td>{esc(v)}</td>' for v in values) + '</tr>')
         page = (f'<p><a href="../result.html">← All operators</a></p><div class="hero">'
                 f'<div class="eyebrow">Operator evidence</div><h1>{esc(op)}</h1><div class="links">{links}</div>'
-                '<p><a href="performance_combined.log">Performance combined log excerpts</a> · '
+                '<p><a href="accuracy_status.log">Accuracy status lines</a> · <a href="performance_combined.log">Performance combined log excerpts</a> · '
                 '<a href="log_sources.json">Log provenance</a> · <a href="cases.json">Cases and associations</a></p></div>'
                 f'<div class="notice">{esc(acc["note"] or "See provenance for evidence scope.")}</div>'
                 '<h2>Benchmark workloads</h2><div class="scroll"><table><thead><tr>'

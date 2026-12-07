@@ -8,7 +8,18 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from .common import CSV_FIELDS, FILES, geomean, read_json, relative_path
+from .common import (
+    CSV_DTYPES,
+    CSV_FIELDS,
+    DTYPES,
+    FILES,
+    arithmetic_mean,
+    geomean,
+    read_json,
+    relative_path,
+)
+from .parse import xml_cases
+from .streams import TAGS, coverage, fidelity, render_stream
 
 
 class Links(HTMLParser):
@@ -37,6 +48,26 @@ def validate(root: Path):
             summary = read_json(run / "summary.json")
             execution = read_json(run / "execution.json")
             cases = read_json(run / "details/cases.json")
+            method = execution.get("aggregation_method", "geometric")  # pre-0.2 reports
+            if method not in {"arithmetic", "geometric"}:
+                raise ValueError("Unsupported aggregation method")
+            aggregate = arithmetic_mean if method == "arithmetic" else geomean
+            if method == "arithmetic" and execution.get("aggregation_dtype_scope") != "csv_columns":
+                raise ValueError("Unsupported arithmetic dtype scope")
+            if "stream_coverage" in execution:
+                for suite, rows in cases.items():
+                    filename = "test_results.xml" if suite == "accuracy" else "bench_results.xml"
+                    original = xml_cases(run / "details/raw" / filename)
+                    if len(original) != len(rows) or any(
+                        (a["id"], a["junit_index"], a["streams"]) !=
+                        (b["id"], b["junit_index"], b["streams"])
+                        for a, b in zip(original, rows, strict=True)
+                    ):
+                        raise ValueError("Normalized streams disagree with source XML")
+                if execution["stream_coverage"] != {s: coverage(r) for s, r in cases.items()}:
+                    raise ValueError("Stream coverage disagrees with cases")
+                if execution["stream_fidelity"] != fidelity(cases):
+                    raise ValueError("Stream fidelity disagrees with cases")
             with (run / "result.csv").open(encoding="utf-8", newline="") as stream:
                 reader = csv.DictReader(stream)
                 if reader.fieldnames != CSV_FIELDS:
@@ -81,20 +112,57 @@ def validate(root: Path):
                         raise ValueError("Performance Op identity mismatch")
                     for group in perf[op]["details"]:
                         speeds = [r["speedup"] for r in group["result"] if r["speedup"] is not None]
-                        mean = geomean(speeds)
-                        if mean is not None and group["dtype"] != "unknown":
+                        mean = aggregate(speeds)
+                        dtype = group["dtype"].removeprefix("torch.")
+                        dtype = DTYPES.get(dtype, dtype)
+                        if method == "arithmetic":
+                            data = entry["performance"]["data"][dtype]
+                            if data["speedup"] != mean or data["shape_count"] != len(speeds):
+                                raise ValueError("Dtype summary disagrees with details")
+                            eligible = [r for r in group["result"] if r["speedup"] is not None]
+                            for key, metric in (("base", "latency_base"), ("gems", "latency")):
+                                if data[key] != arithmetic_mean(r[metric] for r in eligible):
+                                    raise ValueError("Dtype latency average disagrees with details")
+                            if dtype in CSV_DTYPES:
+                                value = csv_index[op][dtype]
+                                if (mean is None and value) or (mean is not None and (
+                                    not value or not math.isclose(float(value), mean, abs_tol=0.000501)
+                                )):
+                                    raise ValueError("CSV dtype average disagrees with details")
+                        included = dtype in CSV_DTYPES if method == "arithmetic" else dtype != "unknown"
+                        if mean is not None and included:
                             means.append(mean)
-                mean = geomean(means)
+                mean = aggregate(means)
                 value = csv_index[op]["PerfAvg"]
                 if (mean is None and value) or (mean is not None and (
                     not value or not math.isclose(float(value), mean, abs_tol=0.000501)
                 )):
-                    raise ValueError(f"CSV geomean disagrees with details for {op}")
+                    raise ValueError(f"CSV average disagrees with details for {op}")
                 for key, column in (("accuracy", "AccRes"), ("performance", "PerfRes")):
                     if entry[key]["status"] != csv_index[op][column]:
                         raise ValueError("CSV status differs from JSON")
                 sources = read_json(directory / "log_sources.json")
+                if sources.get("schema_version") == "0.2":
+                    for suite, rows in cases.items():
+                        selected = [r for r in rows if op in r["op_ids"]]
+                        for stream in TAGS:
+                            text, expected = render_stream(selected, suite, stream)
+                            actual = sources[f"{suite}_{stream}"]
+                            fallback = actual.get("fallback")
+                            if fallback:
+                                if suite != "accuracy" or stream != "stdout" or expected["present_cases"]:
+                                    raise ValueError("Invalid stream fallback")
+                                if fallback != "accuracy_status.log":
+                                    raise ValueError("Unknown stream fallback")
+                                text = (directory / fallback).read_text(encoding="utf-8")
+                                expected["fallback"] = fallback
+                            if actual != expected:
+                                raise ValueError("Stream provenance disagrees with cases")
+                            if (directory / f"{suite}_{stream}.log").read_bytes().decode("utf-8") != text:
+                                raise ValueError("Exported stream disagrees with cases")
                 for records in sources.values():
+                    if isinstance(records, dict):
+                        records = records.get("sources", [])
                     if isinstance(records, list):
                         for record in records:
                             if not relative_path(run, record["source"]).is_file():

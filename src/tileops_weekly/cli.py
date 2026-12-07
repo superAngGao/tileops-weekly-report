@@ -22,7 +22,7 @@ def main():
     report.add_argument("--input", type=Path, action="append", required=True)
     report.add_argument("--output", type=Path, required=True)
     report.add_argument("--label", action="append", help="One display label per input, in order")
-    check = commands.add_parser("validate", help="Check schemas, counts, geomeans, and relative links")
+    check = commands.add_parser("validate", help="Check schemas, counts, averages, stream provenance, and relative links")
     check.add_argument("path", type=Path)
     args = parser.parse_args()
     try:
