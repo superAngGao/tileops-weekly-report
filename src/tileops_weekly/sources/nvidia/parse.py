@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from .common import digest, number, positive, read_json, relative_path
+from ...common import digest, number, positive, read_json, relative_path
 from .source import SourceIndex
 from .streams import coverage
 

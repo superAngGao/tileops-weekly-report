@@ -7,9 +7,9 @@ from datetime import date
 
 import pytest
 
-from tileops_weekly import ascend
 from tileops_weekly.common import FILES, read_json, write_json
 from tileops_weekly.report import build
+from tileops_weekly.sources.ascend import adapter as ascend
 from tileops_weekly.validate import validate
 
 FRIDAY = date(2026, 12, 4)
@@ -144,11 +144,11 @@ def test_weekly_roundtrip_and_tamper(tmp_path, monkeypatch):
     assert validate(report)["valid"]
     assert read_json(out / "execution.json")["case_counts"] == {"accuracy": 3, "performance": 3}
     assert (
-        "fp64" in (out / "result.html").read_text()
-        and "producer-original" not in (out / "result.html").read_text()
+        "fp64" in (out / "result.html").read_text(encoding="utf-8")
+        and "producer-original" not in (out / "result.html").read_text(encoding="utf-8")
     )
     path = out / "result.csv"
-    path.write_text(path.read_text().replace(",3.000,", ",2.667,"))
+    path.write_text(path.read_text(encoding="utf-8").replace(",3.000,", ",2.667,"))
     assert not validate(report)["valid"]
     write_json(raw / "ascend.json", {**record, "attempt": "1"})
     with pytest.raises(ValueError, match="identity"):

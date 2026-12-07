@@ -4,34 +4,16 @@ from __future__ import annotations
 import io
 import json
 import re
-import subprocess
 import zipfile
 from pathlib import Path
 
-from .common import digest, relative_path, write_json
+from ...common import digest, relative_path, write_json
+from ...github import api, gh
 
 SNAPSHOT_FILES = ["meta.json", "bench_results.xml", "test_results.xml", "coverage.xml",
                   "nightly-vs-baseline.json", "regressions.json"]
 ARTIFACT_FILES = {"bench_results.xml", "test_results.xml", "tileops_benchmarks.log",
                   "tileops_op_test.log", "env.json", "bench_coverage.md"}
-
-
-class GitHubError(RuntimeError):
-    """GitHub CLI failed to retrieve the requested evidence."""
-
-
-def gh(endpoint: str, *, raw=False) -> bytes:
-    args = ["gh", "api", endpoint]
-    if raw:
-        args += ["-H", "Accept: application/vnd.github.raw+json"]
-    result = subprocess.run(args, capture_output=True, timeout=300, check=False)
-    if result.returncode:
-        raise GitHubError(result.stderr.decode("utf-8", errors="replace").strip())
-    return result.stdout
-
-
-def api(endpoint: str):
-    return json.loads(gh(endpoint))
 
 
 def unpack_source(data: bytes, root: Path) -> int:
