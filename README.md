@@ -111,7 +111,7 @@ New reports declare `aggregation_method=arithmetic` and `aggregation_dtype_scope
 ## Automation
 
 - **CI** runs package tests and lint on pushes/PRs, using synthetic fixtures without GPUs or network test dependencies.
-- **Weekly report** is scheduled for Mondays at 03:17 UTC (11:17 Beijing, 12:17 Tokyo) and can also be dispatched with a snapshot ref. It fetches the latest published snapshot, builds/validates the report, and uploads the full report and evidence as Actions artifacts (90 days). It does not select a run merely because the entire workflow passed; snapshot publication and per-suite evidence are recorded independently.
+- **Weekly report** is scheduled for Mondays at 12:20 UTC (20:20 Beijing, 21:20 Tokyo). It can also be triggered manually with a snapshot ref. It fetches the latest published snapshot, builds/validates the report, and uploads the full report and evidence as Actions artifacts (90 days). It does not select a run merely because the entire workflow passed; snapshot publication and per-suite evidence are recorded independently.
 - The Monday report also looks up the preceding Friday in `Asia/Shanghai` and fetches `ascend950-weekly-results` from `yyttt6/TileOPs.github.io`'s `ascend950-nightly.yml` on `main`. It checks GitHub's artifact digest and the producer's measurement date, run ID, attempt and source commit. An absent/expired package leaves a visible availability notice. Access errors and invalid packages fail the Action while preserving other sources' reports and the diagnostic evidence. An incomplete snapshot is labelled in its tab.
 
 To reproduce a particular Ascend edition alongside a fetched NVIDIA snapshot:
@@ -125,6 +125,24 @@ python -m tileops_weekly validate reports/combined
 The Actions dispatch input `ascend_friday` accepts the same date. For cross-repository download, configure `NIGHTLY_READ_TOKEN` with Actions read access to the source repositories. The fetched tarball, artifact ID and checksums are included under `data/ascend/`. The Ascend tab preserves the producer's per-case baseline identities, device milliseconds, dtype columns and equal-weight dtype average. Its per-operator logs are producer-generated status/timing summaries.
 
 Upstream Actions logs expire (currently 14 days); the published snapshot repository does not retain them. Fetch promptly. A token that can read public Actions artifacts is needed; if a restricted workflow token cannot access them, the report retains available snapshot data and records the missing log source. Use a suitable `GH_TOKEN` for a full fetch.
+
+### Weekly dispatch
+
+GitHub's native schedule remains enabled until the external scheduler has credentials. When switching to external cron, remove the `schedule` block in `weekly.yml` to avoid duplicate reports. The external scheduler calls `workflow_dispatch` on `main`. Its runs and manual runs both appear as `workflow_dispatch` in GitHub Actions. GitHub-hosted runners collect and archive the reports.
+
+On a UTC Linux host with GitHub CLI, Bash, `timeout` and `flock`, install the script and check access under the cron account. Authenticate with `gh` or store a fine-grained token for this repository with Actions read and write access in `~/.config/tileops-weekly-report/token` (mode 600). Keep credentials out of the repository and crontab.
+
+```bash
+mkdir -p ~/.local/bin ~/.local/state/tileops-weekly-report
+install -m 700 scripts/dispatch-weekly.sh ~/.local/bin/tileops-weekly-report
+env -i HOME="$HOME" /bin/bash "$HOME/.local/bin/tileops-weekly-report" --check
+```
+
+The check verifies repository access and workflow availability. Only an actual dispatch confirms permission to start the workflow. Install this line once in the scheduler account's crontab. Check `dispatch.log` for the request outcome and GitHub Actions for the resulting run.
+
+```cron
+20 12 * * 1 /bin/bash "$HOME/.local/bin/tileops-weekly-report" >> "$HOME/.local/state/tileops-weekly-report/dispatch.log" 2>&1
+```
 
 ## Development
 
