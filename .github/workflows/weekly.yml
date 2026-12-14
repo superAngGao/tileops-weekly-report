@@ -10,8 +10,6 @@ on:
         description: 'Ascend report date in Beijing (YYYY-MM-DD; defaults to the latest Friday)'
         type: string
         required: false
-  schedule:
-    - cron: '20 12 * * 1'  # Monday 20:20 Beijing / 21:20 Tokyo
 permissions:
   contents: read
   actions: read
