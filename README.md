@@ -111,7 +111,7 @@ New reports declare `aggregation_method=arithmetic` and `aggregation_dtype_scope
 ## Automation
 
 - **CI** runs package tests and lint on pushes/PRs, using synthetic fixtures without GPUs or network test dependencies.
-- **Weekly report** is scheduled for Mondays at 12:35 UTC (20:35 Beijing, 21:35 Tokyo). It can also be triggered manually with a snapshot ref. It fetches the latest published snapshot, builds/validates the report, and uploads the full report and evidence as Actions artifacts (90 days). It does not select a run merely because the entire workflow passed; snapshot publication and per-suite evidence are recorded independently.
+- **Weekly report** is scheduled for Mondays at 01:00 UTC (09:00 Beijing, 10:00 Tokyo). It can also be triggered manually with a snapshot ref. It fetches the latest published snapshot, builds/validates the report, and uploads the full report and evidence as Actions artifacts (90 days). It does not select a run merely because the entire workflow passed; snapshot publication and per-suite evidence are recorded independently.
 - The Monday report also looks up the preceding Friday in `Asia/Shanghai` and fetches `ascend950-weekly-results` from `yyttt6/TileOPs.github.io`'s `ascend950-nightly.yml` on `main`. It checks GitHub's artifact digest and the producer's measurement date, run ID, attempt and source commit. An absent/expired package leaves a visible availability notice. Access errors and invalid packages fail the Action while preserving other sources' reports and the diagnostic evidence. An incomplete snapshot is labelled in its tab.
 
 To reproduce a particular Ascend edition alongside a fetched NVIDIA snapshot:
@@ -141,7 +141,7 @@ env -i HOME="$HOME" /bin/bash "$HOME/.local/bin/tileops-weekly-report" --check
 The check verifies repository access and workflow availability. Only an actual dispatch confirms permission to start the workflow. Install this line once in the scheduler account's crontab. Check `dispatch.log` for the request outcome and GitHub Actions for the resulting run.
 
 ```cron
-35 12 * * 1 /bin/bash "$HOME/.local/bin/tileops-weekly-report" >> "$HOME/.local/state/tileops-weekly-report/dispatch.log" 2>&1
+0 1 * * 1 /bin/bash "$HOME/.local/bin/tileops-weekly-report" >> "$HOME/.local/state/tileops-weekly-report/dispatch.log" 2>&1
 ```
 
 ## Development
