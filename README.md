@@ -111,7 +111,7 @@ New reports declare `aggregation_method=arithmetic` and `aggregation_dtype_scope
 ## Automation
 
 - **CI** runs package tests and lint on pushes/PRs, using synthetic fixtures without GPUs or network test dependencies.
-- **Weekly report** can be dispatched with a snapshot ref and also runs Mondays at 01:00 UTC (09:00 Asia/Shanghai). It fetches the latest published snapshot, builds/validates the report, and uploads the full report and evidence as Actions artifacts (90 days). It does not select a run merely because the entire workflow passed; snapshot publication and per-suite evidence are recorded independently.
+- **Weekly report** is scheduled for Mondays at 03:17 UTC (11:17 Beijing, 12:17 Tokyo) and can also be dispatched with a snapshot ref. It fetches the latest published snapshot, builds/validates the report, and uploads the full report and evidence as Actions artifacts (90 days). It does not select a run merely because the entire workflow passed; snapshot publication and per-suite evidence are recorded independently.
 - The Monday report also looks up the preceding Friday in `Asia/Shanghai` and fetches `ascend950-weekly-results` from `yyttt6/TileOPs.github.io`'s `ascend950-nightly.yml` on `main`. It checks GitHub's artifact digest and the producer's measurement date, run ID, attempt and source commit. An absent/expired package leaves a visible availability notice. Access errors and invalid packages fail the Action while preserving other sources' reports and the diagnostic evidence. An incomplete snapshot is labelled in its tab.
 
 To reproduce a particular Ascend edition alongside a fetched NVIDIA snapshot:
